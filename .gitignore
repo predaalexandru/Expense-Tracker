@@ -1,31 +1,58 @@
+
+# Dependencies
 /vendor/
-node_modules/
-npm-debug.log
-yarn-error.log
+/node_modules/
 
-# Laravel 4 specific
-bootstrap/compiled.php
-app/storage/
+# Environment files and secrets
+/.env
+/.env.backup
+/.env.production
+/auth.json
+/storage/*.key
 
-# Laravel 5 & Lumen specific
-public/storage
-public/hot
+# Laravel
+/bootstrap/compiled.php
+/bootstrap/ssr/
+/app/storage/
+/public/storage
+/public/hot
+/public/build
+/storage/pail
 
-# Laravel 5 & Lumen specific with changed public path
-public_html/storage
-public_html/hot
+# Logs
+*.log
+/npm-debug.log
+/yarn-error.log
 
-storage/*.key
-.env
+# IDEs and editors
+/.idea/
+/.vscode/
+/.zed/
+*.sublime-workspace
+*.sublime-project
+
+# AI coding tools local configuration
+/.codex/
+/.claude/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Laravel local environments
 Homestead.yaml
 Homestead.json
 /.vagrant
-.phpunit.result.cache
-/.phpunit.cache
 
-/public/build
-/storage/pail
-.env.backup
-.env.production
+# PHPUnit and testing cache
+/.phpunit.cache
+/.phpunit.result.cache
+
+# Other local files
+/.nova/
 .phpactor.json
-auth.json
+/_ide_helper.php
+/public/fonts-manifest.dev.json
+
+# Laravel generated files
+!.env.example

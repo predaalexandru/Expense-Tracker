@@ -1,293 +1,148 @@
-AGENTS.md — Expense Tracker
+<laravel-boost-guidelines>
+=== foundation rules ===
 
-1. Project purpose
-   Build a secure, maintainable, responsive personal finance application named Expense Tracker.
+# Laravel Boost Guidelines
 
-The application allows authenticated users to manage:
+## Foundational Context
 
-- Financial accounts
-- Income and expenses
-- Categories and subcategories
-- Transfers between accounts
-- Monthly budgets
-- Recurring transactions
-- Financial dashboards and reports
-- Personal preferences and notifications
-  This repository is the source of truth. Inspect its current contents before making changes.
+This application is a Laravel application running on PHP 8.5. Always use the APIs that match the installed major version of each package — do not assume a version.
 
-2. Approved technology stack
-   Use the following stack unless the project owner explicitly approves a change:
+Before relying on a package's API, confirm its installed version:
+- PHP packages: run `composer show --direct` to list direct dependencies with versions, or `composer show <vendor/package>` for a single package.
+- JS packages: check `package.json` for the installed versions.
 
-- Laravel 13
-- PHP 8.3 or newer
-- MySQL 8+
-- Laravel Blade for server-rendered pages
-- Tailwind CSS 4 for styling
-- Alpine.js for lightweight browser interactions
-- Vite for frontend assets
-- Laravel Fortify for authentication backend, with custom Blade views
-- Chart.js for charts
-- Lucide icons (use a consistent supported integration)
-- PHPUnit or Pest, following the test framework already installed
-  Do not introduce React, Vue, Inertia, Livewire, Bootstrap, or a separate SPA unless explicitly requested.
+## Skills Activation
 
-Before installing or upgrading dependencies:
+This project has domain-specific skills available in `**/skills/**`. You MUST activate the relevant skill whenever you work in that domain—don't wait until you're stuck.
 
-1. Inspect composer.json and package.json.
-2. Check compatibility with Laravel 13 and PHP 8.3+.
-3. Explain why the dependency is needed.
-4. Ask for approval before adding a new package.
-5. General engineering principles
+## Conventions
 
-- Follow Laravel conventions and the existing repository structure.
-- Prefer simple, readable, maintainable solutions over unnecessary abstractions.
-- Use dependency injection and constructor or method injection where appropriate.
-- Keep controllers thin.
-- Put complex business operations in dedicated action/service classes.
-- Use Form Request classes for non-trivial validation.
-- Use Eloquent relationships and query scopes where appropriate.
-- Use database transactions for operations that must succeed or fail atomically.
-- Avoid duplicated business logic.
-- Use enums or constants for finite domain values when appropriate.
-- Use decimal database columns for monetary amounts. Never use floating-point types for money.
-- Store timestamps consistently and handle the user's timezone at presentation/input boundaries.
-- Use pagination for potentially large lists.
-- Add database indexes for frequently filtered and joined columns.
-- Do not add abstractions without a concrete need.
+- You must follow all existing code conventions used in this application. When creating or editing a file, check sibling files for the correct structure, approach, and naming.
+- Use descriptive names for variables and methods. For example, `isRegisteredForDiscounts`, not `discount()`.
+- Check for existing components to reuse before writing a new one.
 
-4. Architecture and suggested directory organization
-   Use Laravel's standard structure. Add these folders only when they are needed:
+## Verification Scripts
 
-- app/Actions/ — focused business operations
-- app/Enums/ — transaction and domain enums
-- app/Http/Controllers/ — web controllers
-- app/Http/Requests/ — request validation
-- app/Models/ — Eloquent models
-- app/Policies/ — authorization policies
-- app/Services/ — reusable domain services
-- resources/views/layouts/ — application layouts
-- resources/views/components/ — reusable Blade components
-- resources/views/dashboard/
-- resources/views/accounts/
-- resources/views/transactions/
-- resources/views/categories/
-- resources/views/budgets/
-- resources/views/reports/
-- resources/views/settings/
-  Do not create every suggested directory in advance. Create folders as features are implemented.
+- Do not create verification scripts or tinker when tests cover that functionality and prove they work. Unit and feature tests are more important.
 
-5. Domain rules
-   Users and data ownership
+## Application Structure & Architecture
 
-- Every private financial record must belong to a user, directly or through an owned parent record.
-- Never trust a user ID supplied by the browser for ownership.
-- Derive ownership from the authenticated user.
-- Scope reads, updates, deletes, exports, and aggregates to the authenticated user.
-- Use policies or equivalent authorization checks for resource access.
-- Prevent insecure direct object references (IDOR).
-  Accounts
-- An account belongs to one user.
-- Suggested account types: cash, bank, savings, credit_card, and other.
-- Account balance must be derived from the opening balance and its ledger activity, or maintained through a rigorously tested ledger strategy.
-- Do not silently edit historical transaction amounts when an account is edited.
-- Account currency must be explicit.
-  Transactions
-- Initial transaction types: income and expense.
-- A transaction belongs to a user and an account.
-- A transaction may belong to a category.
-- Store amount using DECIMAL, never FLOAT or DOUBLE.
-- Amount must be positive; direction is represented by the transaction type.
-- Store transaction date separately from created/updated timestamps.
-- Validate that the selected account and category belong to the authenticated user.
-- Use database transactions when creating, updating, or deleting a transaction if related records or cached balances are affected.
-- Preserve an audit-friendly history where practical; do not silently rewrite financial history.
-  Transfers
-- Model transfers separately from income and expenses.
-- A transfer has a source account, destination account, amount, date, and owner.
-- Source and destination must be different accounts owned by the same user.
-- A transfer must not be counted as income or expense in spending/income reports.
-- If accounts use different currencies, do not implement implicit conversion. Defer cross-currency transfers until exchange-rate rules are designed.
-  Categories
-- Support income and expense categories, with optional subcategories.
-- A category's type must match the transaction type.
-- Prevent deleting a category that is still referenced unless transactions are reassigned or a safe archival strategy is implemented.
-- Seed sensible default categories only when the user has no categories; do not duplicate them on repeated seeding.
-  Budgets
-- A budget belongs to a user and a category, with a defined month and year.
-- Budget categories must be expense categories owned by that user.
-- Enforce uniqueness for the intended budget period/category combination.
-- Calculate actual spending from eligible expense transactions only.
-- Transfers and income must not count toward expense budget consumption.
-- Clearly define whether budget calculations use transaction date and document that rule.
-  Recurring transactions
-- Store recurrence configuration separately from generated transactions.
-- Prevent duplicate generation for the same recurrence occurrence.
-- Use scheduled jobs only after the recurrence rules and timezone behavior are tested.
-- A generated transaction must retain a reference to its recurrence definition for traceability.
-- Do not generate future transactions without an explicit, tested policy.
-  Currency
-- For the first release, use one base currency per user and require financial accounts to use that currency.
-- Do not sum different currencies in a single total.
-- Design currency conversion as a later feature requiring stored exchange rates and clear conversion dates.
+- Stick to existing directory structure; don't create new base folders without approval.
+- Do not change the application's dependencies without approval.
 
-6. Suggested database entities
-   The initial schema should be designed around:
+## Frontend Bundling
 
-- users
-- accounts
-- categories (including nullable parent_id for subcategories)
-- transactions
-- transfers
-- budgets
-- recurring_transactions
-- Laravel notification tables if database notifications are used
-  Suggested important fields (refine after reviewing requirements):
-  accounts
-- id
-- user_id
-- name
-- type
-- currency
-- opening_balance as DECIMAL
-- is_active
-- timestamps
-  categories
-- id
-- user_id
-- parent_id nullable
-- name
-- type (income or expense)
-- color nullable
-- icon nullable
-- is_default
-- timestamps
-  transactions
-- id
-- user_id
-- account_id
-- category_id nullable
-- type (income or expense)
-- amount DECIMAL
-- description nullable
-- transaction_date
-- notes nullable
-- timestamps
-  transfers
-- id
-- user_id
-- from_account_id
-- to_account_id
-- amount DECIMAL
-- transfer_date
-- description nullable
-- timestamps
-  budgets
-- id
-- user_id
-- category_id
-- amount DECIMAL
-- month
-- year
-- timestamps
-  recurring_transactions
-- id
-- user_id
-- account_id
-- category_id nullable
-- type
-- amount DECIMAL
-- description nullable
-- frequency
-- starts_on
-- ends_on nullable
-- next_run_at nullable
-- is_active
-- timestamps
-  Do not treat this suggested schema as permission to create all tables immediately. First present the finalized ERD/schema proposal and obtain approval.
+- If a frontend change doesn't show in the UI or you get a "Unable to locate file in Vite manifest" error, run `npm run build` or ask the user to run `npm run dev` or `composer run dev`.
 
-7. Security requirements
+## Documentation Files
 
-- Use Laravel authentication and authorization features.
-- Protect all private routes with authentication middleware.
-- Verify resource ownership on every read/write/export operation.
-- Use policies for accounts, transactions, budgets, categories, and transfers.
-- Validate all incoming data server-side.
-- Use CSRF protection for web forms.
-- Escape user-generated output in Blade; do not use raw HTML output for user content.
-- Protect against mass assignment by defining $fillable or $guarded deliberately.
-- Never expose .env, secrets, API keys, database credentials, or private logs.
-- Never commit .env or production credentials.
-- Do not weaken password, session, or authentication settings for convenience.
-- Use rate limiting for login and other sensitive endpoints.
-- Use secure cookies and HTTPS in production.
-- Do not run destructive commands or modify production data.
-- Do not run migrate:fresh, db:wipe, schema:drop, or equivalent destructive commands unless the project owner explicitly requests it and confirms the target environment.
+- You must only create documentation files if explicitly requested by the user.
 
-8. UI and UX requirements
+=== boost rules ===
 
-- Build a clean, modern, professional personal-finance interface.
-- Use Tailwind CSS 4 utility classes and reusable Blade components.
-- Use Alpine.js only for small client-side interactions.
-- Ensure responsive layouts for desktop, tablet, and mobile.
-- Provide accessible labels, keyboard focus states, and sufficient contrast.
-- Provide loading, empty, validation-error, and success states.
-- Use confirmation dialogs for destructive actions.
-- Use consistent formatting for currency, dates, percentages, and negative values.
-- Do not communicate financial status by color alone.
-- Dashboard cards and charts must use data scoped to the authenticated user.
-- Avoid excessive animation and unnecessary visual effects.
+# Laravel Boost
 
-9. Testing and quality
-   For every feature:
+## Tools
 
-- Add tests for successful behavior.
-- Add validation tests.
-- Add authorization tests, especially cross-user access attempts.
-- Add edge-case tests for amounts, dates, empty results, and boundaries.
-- Test monetary calculations with decimal-safe assertions.
-- Test that transfers are excluded from income/expense totals.
-- Test that reports and budgets are scoped to the authenticated user.
-- Run relevant tests after implementation.
-- Run formatting/static checks if configured.
-- Report commands run and their results honestly. Never claim tests passed if they were not run.
+- Laravel Boost is an MCP server with tools designed specifically for this application. Prefer Boost tools over manual alternatives like shell commands or file reads.
+- Use `database-query` to run read-only queries against the database instead of writing raw SQL in tinker.
+- Use `database-schema` to inspect table structure before writing migrations or models.
+- Use `get-absolute-url` to resolve the correct scheme, domain, and port for project URLs. Always use this before sharing a URL with the user.
+- Use `browser-logs` to read browser logs, errors, and exceptions. Only recent logs are useful, ignore old entries.
 
-10. Git workflow
+## Searching Documentation (IMPORTANT)
 
-- Inspect git status before making changes.
-- Never overwrite or discard user changes.
-- Work on a feature branch for substantial features when appropriate.
-- Keep changes focused and reviewable.
-- Do not commit, push, merge, or force-push unless explicitly requested.
-- Before finishing, summarize changed files and show important diffs.
-- Never rewrite Git history without explicit approval.
+- Use `search-docs` before changes that depend on Laravel ecosystem APIs, behavior, configuration, or version-specific syntax. Skip it for copy-only edits and other changes where package documentation is irrelevant. Reuse sufficient results already in context instead of searching again.
+- Pass a `packages` array to scope results when you know which packages are relevant.
+- Use multiple broad, topic-based queries: `['rate limiting', 'routing rate limiting', 'routing']`. Expect the most relevant results first.
+- Do not add package names to queries because package info is already shared. Use `test resource table`, not `filament 4 test resource table`.
 
-11. Codex workflow
-    For every non-trivial task:
-1. Inspect the relevant existing files and repository state.
-1. Explain the current implementation and constraints.
-1. Propose a short implementation plan.
-1. Identify migrations, routes, models, controllers, views, and tests that may change.
-1. Wait for approval before broad or potentially destructive changes.
-1. Implement in small, coherent steps.
-1. Run targeted tests and report the results.
-1. Summarize changed files, behavior, risks, and any manual steps.
-   For exploratory requests, do not modify files.
+### Search Syntax
 
-For implementation requests, do not expand scope beyond the approved task.
+1. Use words for auto-stemmed AND logic: `rate limit` matches both "rate" AND "limit".
+2. Use `"quoted phrases"` for exact position matching: `"infinite scroll"` requires adjacent words in order.
+3. Combine words and phrases for mixed queries: `middleware "rate limit"`.
+4. Use multiple queries for OR logic: `queries=["authentication", "middleware"]`.
 
-Explain project decisions and summaries in Romanian. Write source code, identifiers, commit messages, and technical comments in English unless requested otherwise. 12. Initial development roadmap
-Implement in this order:
+## Project Rules
 
-1. Repository inspection, Laravel 13 bootstrap, environment setup, and base layout.
-2. Authentication, registration, password reset, email verification, and profile settings.
-3. Database foundation, user preferences, and default categories.
-4. Accounts and opening balances.
-5. Income and expense transactions, validation, filtering, pagination.
-6. Transfers between accounts.
-7. Dashboard totals and charts.
-8. Monthly category budgets and budget progress.
-9. Recurring transaction definitions and safe scheduled generation.
-10. Reports, date filters, and CSV export.
-11. Notifications and user preferences.
-12. Security review, authorization tests, responsive UI review, and deployment documentation.
-    Do not implement the entire roadmap in one large change. Complete and test one milestone at a time.
+- This project contains committed, area-grouped rules in `.ai/rules` when that directory exists, including path-scoped framework guidelines under `.ai/rules/boost`. Before you enter plan mode or create/edit any file, you MUST first: open @.ai/rules/index.md (it maps file globs to rule files), read every rule file whose globs cover the path(s) in scope, and run `grep -rin 'keyword' .ai/rules` to catch what a path match alone misses. Do not write code until you have read and are following every matching rule. If `.ai/rules` does not exist, continue without it.
+
+## Artisan
+
+- Run Artisan commands directly via the command line (e.g., `php artisan route:list`). Use `php artisan list` to discover available commands and `php artisan [command] --help` to check parameters.
+- Inspect routes with `php artisan route:list`. Filter with: `--method=GET`, `--name=users`, `--path=api`, `--except-vendor`, `--only-vendor`.
+- Read configuration values using dot notation: `php artisan config:show app.name`, `php artisan config:show database.default`. Or read config files directly from the `config/` directory.
+
+## Tinker
+
+- Execute PHP in app context for debugging and testing code. Do not create models without user approval, prefer tests with factories instead. Prefer existing Artisan commands over custom tinker code.
+- Always use single quotes to prevent shell expansion: `php artisan tinker --execute 'Your::code();'`
+  - Double quotes for PHP strings inside: `php artisan tinker --execute 'User::where("active", true)->count();'`
+
+=== php rules ===
+
+# PHP
+
+- Always use curly braces for control structures, even for single-line bodies.
+- Use PHP 8 constructor property promotion: `public function __construct(public GitHub $github) { }`. Do not leave empty zero-parameter `__construct()` methods unless the constructor is private.
+- Use explicit return type declarations and type hints for all method parameters: `function isAccessible(User $user, ?string $path = null): bool`
+- Use TitleCase for Enum keys: `FavoritePerson`, `BestLake`, `Monthly`.
+- Prefer PHPDoc blocks over inline comments. Only add inline comments for exceptionally complex logic.
+- Use array shape type definitions in PHPDoc blocks.
+
+=== deployments rules ===
+
+# Deployment
+
+- Laravel can be deployed using [Laravel Cloud](https://cloud.laravel.com/), which is the fastest way to deploy and scale production Laravel applications.
+- Activate the `deploying-to-cloud` skill whenever deploying to Laravel Cloud, configuring Cloud environments or resources, using the Cloud CLI, or troubleshooting Cloud deployments.
+
+=== laravel/core rules ===
+
+# Do Things the Laravel Way
+
+- Use `php artisan make:` commands to create new files (i.e. migrations, controllers, models, etc.). You can list available Artisan commands using `php artisan list` and check their parameters with `php artisan [command] --help`.
+- If you're creating a generic PHP class, use `php artisan make:class`.
+- Pass `--no-interaction` to all Artisan commands to ensure they work without user input. You should also pass the correct `--options` to ensure correct behavior.
+
+### Model Creation
+
+- When creating new models, create useful factories and seeders for them too. Ask the user if they need any other things, using `php artisan make:model --help` to check the available options.
+
+## APIs & Eloquent Resources
+
+- For APIs, default to using Eloquent API Resources and API versioning unless existing API routes do not, then you should follow existing application convention.
+
+## URL Generation
+
+- When generating links to other pages, prefer named routes and the `route()` function.
+
+## Testing
+
+- When creating models for tests, use the factories for the models. Check if the factory has custom states that can be used before manually setting up the model.
+- Faker: Use methods such as `$this->faker->word()` or `fake()->randomDigit()`. Follow existing conventions whether to use `$this->faker` or `fake()`.
+- When creating tests, make use of `php artisan make:test [options] {name}` to create a feature test, and pass `--unit` to create a unit test. Most tests should be feature tests.
+
+=== pint/core rules ===
+
+# Laravel Pint Code Formatter
+
+- If you have modified any PHP files, you must run `vendor/bin/pint --dirty --format agent` before finalizing changes to ensure your code matches the project's expected style.
+- Do not run `vendor/bin/pint --test --format agent`, simply run `vendor/bin/pint --format agent` to fix any formatting issues.
+
+=== phpunit/core rules ===
+
+# PHPUnit
+
+- This project uses PHPUnit. Create tests with `php artisan make:test --phpunit {name}`.
+- Do not include the test suite directory in `{name}`. Use `SomeFeatureTest`, not `Feature/SomeFeatureTest`.
+- Read the `testing-best-practices` skill for guidance on coverage, naming, structure, dependency isolation, and review.
+
+## Running Tests
+
+- Run the narrowest set of tests that covers the change. Pass a file path or `--filter=testName` to `php artisan test --compact`.
+- Rerun a test after each change to it.
+- Run `vendor/bin/phpunit` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
+
+</laravel-boost-guidelines>

@@ -1,0 +1,133 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
+use Tests\TestCase;
+
+class ProfileTest extends TestCase
+{
+    use LazilyRefreshDatabase;
+
+    public function test_profile_shows_account_information_without_sensitive_credentials(): void
+    {
+        $user = User::factory()->create([
+            'password' => Hash::make('private-password'),
+            'remember_token' => 'private-remember-token',
+        ]);
+
+        $response = $this->actingAs($user)->get(route('profile.edit'));
+
+        $response->assertOk();
+        $response->assertSee($user->name);
+        $response->assertSee($user->email);
+        $response->assertDontSee($user->password);
+        $response->assertDontSee('private-remember-token');
+    }
+
+    public function test_profile_update_changes_only_the_authenticated_users_name_and_email(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create([
+            'name' => 'Alex Popescu',
+            'email' => 'alex@example.test',
+        ]);
+        $otherUser = User::factory()->create([
+            'name' => 'Alt utilizator',
+            'email' => 'other@example.test',
+        ]);
+
+        $response = $this->actingAs($user)->put(route('user-profile-information.update'), [
+            'id' => $otherUser->id,
+            'name' => 'Alex Nou',
+            'email' => 'alex-new@example.test',
+        ]);
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'name' => 'Alex Nou',
+            'email' => 'alex-new@example.test',
+            'email_verified_at' => null,
+        ]);
+        $this->assertDatabaseHas('users', [
+            'id' => $otherUser->id,
+            'name' => 'Alt utilizator',
+            'email' => 'other@example.test',
+        ]);
+        Notification::assertSentTo($user->fresh(), VerifyEmail::class);
+    }
+
+    public function test_profile_update_rejects_an_email_used_by_another_user(): void
+    {
+        $user = User::factory()->create(['email' => 'alex@example.test']);
+        User::factory()->create(['email' => 'other@example.test']);
+
+        $response = $this->actingAs($user)
+            ->put(route('user-profile-information.update'), [
+                'name' => $user->name,
+                'email' => 'other@example.test',
+            ]);
+
+        $response->assertSessionHasErrorsIn('updateProfileInformation', ['email']);
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'email' => 'alex@example.test',
+        ]);
+    }
+
+    public function test_unauthenticated_user_cannot_update_a_profile(): void
+    {
+        $user = User::factory()->create(['name' => 'Alex Popescu']);
+
+        $response = $this->put(route('user-profile-information.update'), [
+            'name' => 'Nume schimbat',
+            'email' => $user->email,
+        ]);
+
+        $response->assertRedirect(route('login'));
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'name' => 'Alex Popescu',
+        ]);
+    }
+
+    public function test_password_change_requires_the_current_password(): void
+    {
+        $user = User::factory()->create([
+            'password' => Hash::make('current-password'),
+        ]);
+
+        $response = $this->actingAs($user)
+            ->put(route('user-password.update'), [
+                'current_password' => 'incorrect-password',
+                'password' => 'New-Secure-Password-123!',
+                'password_confirmation' => 'New-Secure-Password-123!',
+            ]);
+
+        $response->assertSessionHasErrorsIn('updatePassword', ['current_password']);
+        $this->assertTrue(Hash::check('current-password', $user->fresh()->password));
+    }
+
+    public function test_password_change_updates_the_password_after_current_password_validation(): void
+    {
+        $user = User::factory()->create([
+            'password' => Hash::make('current-password'),
+        ]);
+
+        $response = $this->actingAs($user)
+            ->put(route('user-password.update'), [
+                'current_password' => 'current-password',
+                'password' => 'New-Secure-Password-123!',
+                'password_confirmation' => 'New-Secure-Password-123!',
+            ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('status', 'password-updated');
+        $this->assertTrue(Hash::check('New-Secure-Password-123!', $user->fresh()->password));
+    }
+}
