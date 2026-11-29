@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -35,6 +36,7 @@ class ProfileTest extends TestCase
         $user = User::factory()->create([
             'name' => 'Alex Popescu',
             'email' => 'alex@example.test',
+            'terms_accepted_at' => now()->subDay(),
         ]);
         $otherUser = User::factory()->create([
             'name' => 'Alt utilizator',
@@ -45,6 +47,7 @@ class ProfileTest extends TestCase
             'id' => $otherUser->id,
             'name' => 'Alex Nou',
             'email' => 'alex-new@example.test',
+            'terms_accepted_at' => '2000-01-01 00:00:00',
         ]);
 
         $response->assertRedirect();
@@ -53,6 +56,10 @@ class ProfileTest extends TestCase
             'name' => 'Alex Nou',
             'email' => 'alex-new@example.test',
             'email_verified_at' => null,
+        ]);
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'terms_accepted_at' => $user->terms_accepted_at->toDateTimeString(),
         ]);
         $this->assertDatabaseHas('users', [
             'id' => $otherUser->id,
@@ -98,6 +105,10 @@ class ProfileTest extends TestCase
 
     public function test_password_change_requires_the_current_password(): void
     {
+        Http::fake([
+            'api.pwnedpasswords.com/range/*' => Http::response('', 200),
+        ]);
+
         $user = User::factory()->create([
             'password' => Hash::make('current-password'),
         ]);
@@ -115,6 +126,10 @@ class ProfileTest extends TestCase
 
     public function test_password_change_updates_the_password_after_current_password_validation(): void
     {
+        Http::fake([
+            'api.pwnedpasswords.com/range/*' => Http::response('', 200),
+        ]);
+
         $user = User::factory()->create([
             'password' => Hash::make('current-password'),
         ]);
@@ -129,5 +144,46 @@ class ProfileTest extends TestCase
         $response->assertRedirect();
         $response->assertSessionHas('status', 'password-updated');
         $this->assertTrue(Hash::check('New-Secure-Password-123!', $user->fresh()->password));
+    }
+
+    public function test_password_change_rejects_passwords_that_do_not_meet_the_shared_policy(): void
+    {
+        $user = User::factory()->create([
+            'password' => Hash::make('current-password'),
+        ]);
+
+        foreach (['TooShort123', 'OnlyLettersHere', '123456789012'] as $password) {
+            $response = $this->actingAs($user)
+                ->put(route('user-password.update'), [
+                    'current_password' => 'current-password',
+                    'password' => $password,
+                    'password_confirmation' => $password,
+                ]);
+
+            $response->assertSessionHasErrorsIn('updatePassword', ['password']);
+        }
+
+        $this->assertTrue(Hash::check('current-password', $user->fresh()->password));
+    }
+
+    public function test_password_change_rejects_an_incorrect_confirmation(): void
+    {
+        Http::fake([
+            'api.pwnedpasswords.com/range/*' => Http::response('', 200),
+        ]);
+
+        $user = User::factory()->create([
+            'password' => Hash::make('current-password'),
+        ]);
+
+        $response = $this->actingAs($user)
+            ->put(route('user-password.update'), [
+                'current_password' => 'current-password',
+                'password' => 'New-Secure-Password-123!',
+                'password_confirmation' => 'Different-Password-123!',
+            ]);
+
+        $response->assertSessionHasErrorsIn('updatePassword', ['password']);
+        $this->assertTrue(Hash::check('current-password', $user->fresh()->password));
     }
 }

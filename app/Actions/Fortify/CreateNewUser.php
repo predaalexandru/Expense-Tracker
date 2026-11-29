@@ -35,11 +35,18 @@ class CreateNewUser implements CreatesNewUsers
             'terms' => ['accepted'],
         ])->validate();
 
-        return User::create([
+        $user = new User([
             'name' => $input['name'],
             'email' => $input['email'],
             'password' => Hash::make($input['password']),
+        ]);
+
+        $user->forceFill([
             'terms_accepted_at' => now(),
         ]);
+
+        $user->save();
+
+        return $user;
     }
 }
