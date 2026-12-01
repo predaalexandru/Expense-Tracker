@@ -25,8 +25,21 @@ class ResetUserPassword implements ResetsUserPasswords
             'password' => $this->passwordRules(),
         ])->validate();
 
-        $user->forceFill([
-            'password' => Hash::make($input['password']),
-        ])->save();
+        $user->getConnection()->transaction(function () use ($user, $input): void {
+            $lockedUser = $user->newQuery()
+                ->whereKey($user->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if ($lockedUser === null) {
+                throw ValidationException::withMessages([
+                    'email' => __('passwords.user'),
+                ]);
+            }
+
+            $lockedUser->forceFill([
+                'password' => Hash::make($input['password']),
+            ])->save();
+        });
     }
 }

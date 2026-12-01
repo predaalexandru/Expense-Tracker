@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -42,11 +43,19 @@ class ProfileTest extends TestCase
             'name' => 'Alt utilizator',
             'email' => 'other@example.test',
         ]);
+        DB::table('password_reset_tokens')->insert([
+            'email' => 'alex@example.test',
+            'token' => hash('sha256', 'old-reset-token'),
+            'created_at' => now(),
+        ]);
 
         $response = $this->actingAs($user)->put(route('user-profile-information.update'), [
             'id' => $otherUser->id,
             'name' => 'Alex Nou',
             'email' => 'alex-new@example.test',
+            'default_currency' => 'EUR',
+            'timezone' => 'Asia/Tokyo',
+            'locale' => 'en',
             'terms_accepted_at' => '2000-01-01 00:00:00',
         ]);
 
@@ -62,10 +71,17 @@ class ProfileTest extends TestCase
             'terms_accepted_at' => $user->terms_accepted_at->toDateTimeString(),
         ]);
         $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'default_currency' => 'EUR',
+            'timezone' => 'Asia/Tokyo',
+            'locale' => 'en',
+        ]);
+        $this->assertDatabaseHas('users', [
             'id' => $otherUser->id,
             'name' => 'Alt utilizator',
             'email' => 'other@example.test',
         ]);
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'alex@example.test']);
         Notification::assertSentTo($user->fresh(), VerifyEmail::class);
     }
 
@@ -78,6 +94,9 @@ class ProfileTest extends TestCase
             ->put(route('user-profile-information.update'), [
                 'name' => $user->name,
                 'email' => 'other@example.test',
+                'default_currency' => 'RON',
+                'timezone' => 'Europe/Bucharest',
+                'locale' => 'ro',
             ]);
 
         $response->assertSessionHasErrorsIn('updateProfileInformation', ['email']);

@@ -27,6 +27,9 @@ class UserFactory extends Factory
         return [
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
+            'default_currency' => config('currencies.default'),
+            'timezone' => config('user_preferences.default_timezone'),
+            'locale' => config('user_preferences.default_locale'),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),

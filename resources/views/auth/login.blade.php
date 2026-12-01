@@ -1,5 +1,7 @@
 <x-auth-layout title="Autentificare" description="Conectează-te pentru a-ți gestiona contul în siguranță.">
-    @if (session('status'))
+    @if (session('status') === 'account-deleted')
+        <div role="status" class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Contul și datele asociate au fost șterse.</div>
+    @elseif (session('status'))
         <div role="status" class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Parola a fost resetată. Te poți autentifica folosind parola nouă.</div>
     @endif
 
