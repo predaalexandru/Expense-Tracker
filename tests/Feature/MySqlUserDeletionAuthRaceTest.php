@@ -125,7 +125,23 @@ class MySqlUserDeletionAuthRaceTest extends TestCase
 
             $readyDeadline = microtime(true) + 15;
 
-            while (count(array_filter($readyPaths, 'is_file')) !== count($readyPaths) && microtime(true) < $readyDeadline) {
+            while (count(array_filter($readyPaths, 'is_file')) !== count($readyPaths)) {
+                foreach ($processes as $index => $process) {
+                    if (! is_file($readyPaths[$index]) && $process->isTerminated()) {
+                        throw new RuntimeException(sprintf(
+                            "Worker %d exited before creating its ready marker. Exit code: %s\nstdout:\n%s\nstderr:\n%s",
+                            $index,
+                            var_export($process->getExitCode(), true),
+                            $process->getOutput(),
+                            $process->getErrorOutput(),
+                        ));
+                    }
+                }
+
+                if (microtime(true) >= $readyDeadline) {
+                    break;
+                }
+
                 usleep(10000);
             }
 

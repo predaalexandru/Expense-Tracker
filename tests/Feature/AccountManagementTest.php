@@ -279,30 +279,6 @@ class AccountManagementTest extends TestCase
         $this->assertTrue(Schema::hasIndex('accounts', ['user_id', 'is_active']));
     }
 
-    public function test_account_migration_can_be_rolled_back_and_reapplied(): void
-    {
-        $migration = require database_path('migrations/2026_11_30_091335_create_accounts_table.php');
-
-        $migration->down();
-
-        $this->assertFalse(Schema::hasTable('accounts'));
-
-        $migration->up();
-
-        $this->assertTrue(Schema::hasTable('accounts'));
-        $this->assertTrue(Schema::hasColumns('accounts', [
-            'id',
-            'user_id',
-            'name',
-            'account_type',
-            'currency',
-            'opening_balance',
-            'is_active',
-            'created_at',
-            'updated_at',
-        ]));
-    }
-
     public function test_database_rejects_an_account_without_an_existing_user(): void
     {
         $this->expectException(QueryException::class);

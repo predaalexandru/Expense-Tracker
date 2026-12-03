@@ -17,7 +17,6 @@ use App\Support\RecurringTransactionGenerator;
 use App\Support\UserDeletionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class NotificationTest extends TestCase
@@ -220,9 +219,10 @@ class NotificationTest extends TestCase
     {
         $this->travelTo('2026-11-15 12:00:00 UTC');
         [$user, $account, $category] = $this->makeBudgetSetup();
-        DB::unprepared("CREATE TRIGGER fail_notification_insert BEFORE INSERT ON notifications BEGIN SELECT RAISE(ABORT, 'forced notification failure'); END");
+        $cleanupFailureInjector = null;
 
         try {
+            $cleanupFailureInjector = $this->installDatabaseInsertFailureInjector('notifications', 'forced notification failure');
             $response = $this->actingAs($user)->post(route('transactions.store'), [
                 'account_id' => $account->id,
                 'category_id' => $category->id,
@@ -235,7 +235,9 @@ class NotificationTest extends TestCase
             $this->assertDatabaseCount('budget_notification_states', 0);
             $this->assertDatabaseCount('notifications', 0);
         } finally {
-            DB::unprepared('DROP TRIGGER IF EXISTS fail_notification_insert');
+            if ($cleanupFailureInjector !== null) {
+                $cleanupFailureInjector();
+            }
         }
     }
 
@@ -249,9 +251,10 @@ class NotificationTest extends TestCase
             'start_date' => '2026-11-01',
             'next_execution_date' => '2026-11-01',
         ]);
-        DB::unprepared("CREATE TRIGGER fail_notification_insert BEFORE INSERT ON notifications BEGIN SELECT RAISE(ABORT, 'forced notification failure'); END");
+        $cleanupFailureInjector = null;
 
         try {
+            $cleanupFailureInjector = $this->installDatabaseInsertFailureInjector('notifications', 'forced notification failure');
             try {
                 app(RecurringTransactionGenerator::class)->generateForUser($user->id);
                 $this->fail('The notification insert should abort the generator transaction.');
@@ -261,7 +264,9 @@ class NotificationTest extends TestCase
                 $this->assertDatabaseCount('notifications', 0);
             }
         } finally {
-            DB::unprepared('DROP TRIGGER IF EXISTS fail_notification_insert');
+            if ($cleanupFailureInjector !== null) {
+                $cleanupFailureInjector();
+            }
         }
     }
 

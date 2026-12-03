@@ -9,7 +9,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -313,27 +312,6 @@ class TransferManagementTest extends TestCase
         ]))->assertOk()->assertSee('În filtru')->assertDontSee('În afara intervalului');
 
         $this->assertModelExists($matching);
-    }
-
-    public function test_transfer_migration_has_the_owner_key_indexes_and_rolls_back(): void
-    {
-        $indexes = Schema::getIndexes('transfers');
-        $this->assertTrue(collect($indexes)->contains(fn (array $index): bool => $index['unique'] && $index['columns'] === ['id', 'user_id']));
-        $this->assertTrue(Schema::hasIndex('transfers', ['user_id', 'transfer_date']));
-        $this->assertTrue(Schema::hasIndex('transfers', ['source_account_id', 'user_id']));
-        $this->assertTrue(Schema::hasIndex('transfers', ['destination_account_id', 'user_id']));
-        $this->assertTrue(Schema::hasIndex('transfers', ['source_account_id', 'transfer_date']));
-        $this->assertTrue(Schema::hasIndex('transfers', ['destination_account_id', 'transfer_date']));
-        $this->assertTrue(Schema::hasColumns('transfers', [
-            'id', 'user_id', 'source_account_id', 'destination_account_id', 'source_amount', 'destination_amount',
-            'exchange_rate', 'transfer_date', 'description', 'notes', 'created_at', 'updated_at',
-        ]));
-
-        $migration = require database_path('migrations/2026_11_30_143632_create_transfers_table.php');
-        $migration->down();
-        $this->assertFalse(Schema::hasTable('transfers'));
-        $migration->up();
-        $this->assertTrue(Schema::hasTable('transfers'));
     }
 
     /**

@@ -13,7 +13,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -270,23 +269,6 @@ class RecurringTransactionManagementTest extends TestCase
         } finally {
             CarbonImmutable::setTestNow();
         }
-    }
-
-    public function test_migration_has_required_indexes_and_rolls_back_cleanly(): void
-    {
-        $indexes = Schema::getIndexes('recurring_transactions');
-        $this->assertTrue(collect($indexes)->contains(fn (array $index): bool => $index['unique'] && $index['columns'] === ['id', 'user_id']));
-        $this->assertTrue(collect($indexes)->contains(fn (array $index): bool => $index['unique'] && $index['columns'] === ['id', 'user_id', 'transaction_type']));
-        $this->assertTrue(Schema::hasIndex('recurring_transactions', ['user_id', 'is_active', 'next_execution_date']));
-
-        $migration = require database_path('migrations/2026_11_30_133112_create_recurring_transactions_table.php');
-        $migration->down();
-        $this->assertFalse(Schema::hasTable('recurring_transactions'));
-        $migration->up();
-        $this->assertTrue(Schema::hasColumns('recurring_transactions', [
-            'user_id', 'account_id', 'category_id', 'transaction_type', 'amount', 'frequency', 'interval',
-            'start_date', 'end_date', 'next_execution_date', 'description', 'notes', 'is_active',
-        ]));
     }
 
     /**

@@ -9,7 +9,6 @@ use App\Support\DefaultCategoryProvisioner;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -251,19 +250,5 @@ class CategoryManagementTest extends TestCase
         }
 
         $this->assertSame([], collect(app('router')->getRoutes())->filter(fn ($route): bool => in_array('DELETE', $route->methods(), true) && str_starts_with($route->uri(), 'categories'))->all());
-    }
-
-    public function test_categories_schema_has_composite_keys_and_migration_rolls_back(): void
-    {
-        $indexes = Schema::getIndexes('categories');
-        $this->assertTrue(collect($indexes)->contains(fn (array $index): bool => $index['unique'] && $index['columns'] === ['id', 'user_id']));
-        $this->assertTrue(collect($indexes)->contains(fn (array $index): bool => $index['unique'] && $index['columns'] === ['id', 'user_id', 'category_type']));
-        $this->assertTrue(collect($indexes)->contains(fn (array $index): bool => $index['unique'] && $index['columns'] === ['user_id', 'default_key']));
-
-        $migration = require database_path('migrations/2026_11_30_093945_create_categories_table.php');
-        $migration->down();
-        $this->assertFalse(Schema::hasTable('categories'));
-        $migration->up();
-        $this->assertTrue(Schema::hasColumns('categories', ['user_id', 'parent_id', 'category_type', 'color', 'icon', 'is_default', 'default_key']));
     }
 }

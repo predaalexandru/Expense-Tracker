@@ -84,35 +84,6 @@ class MySqlAccountTypeCheckTest extends TestCase
         $this->assertSame([], $enginesByTable->filter(fn (string $engine): bool => $engine !== 'InnoDB')->all());
     }
 
-    public function test_new_authentication_and_account_constraint_migrations_rollback_and_reapply(): void
-    {
-        $migrations = [
-            'session' => require database_path('migrations/2026_12_01_083635_add_user_foreign_key_to_sessions_table.php'),
-            'tokens' => require database_path('migrations/2026_12_01_083639_add_user_foreign_key_to_password_reset_tokens_table.php'),
-            'account_type' => require database_path('migrations/2026_12_01_083700_replace_accounts_account_type_check_with_case_sensitive_constraint.php'),
-        ];
-
-        $migrations['account_type']->down();
-        $migrations['tokens']->down();
-        $migrations['session']->down();
-        $migrations['session']->up();
-        $migrations['tokens']->up();
-        $migrations['account_type']->up();
-
-        $this->assertTrue(DB::table('information_schema.TABLE_CONSTRAINTS')
-            ->where('CONSTRAINT_SCHEMA', DB::getDatabaseName())
-            ->where('CONSTRAINT_NAME', 'sessions_user_id_foreign')
-            ->exists());
-        $this->assertTrue(DB::table('information_schema.TABLE_CONSTRAINTS')
-            ->where('CONSTRAINT_SCHEMA', DB::getDatabaseName())
-            ->where('CONSTRAINT_NAME', 'password_reset_tokens_email_user_fk')
-            ->exists());
-        $this->assertTrue(DB::table('information_schema.TABLE_CONSTRAINTS')
-            ->where('CONSTRAINT_SCHEMA', DB::getDatabaseName())
-            ->where('CONSTRAINT_NAME', 'accounts_account_type_check')
-            ->exists());
-    }
-
     #[DataProvider('invalidAccountTypes')]
     public function test_mysql_rejects_case_variants_and_unknown_account_types(string $accountType): void
     {

@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 
 require dirname(__DIR__, 2).'/vendor/autoload.php';
+require dirname(__DIR__).'/mysql-bootstrap.php';
 
 $application = require dirname(__DIR__, 2).'/bootstrap/app.php';
 $application->make(Kernel::class)->bootstrap();
@@ -23,15 +24,6 @@ $readyPath = $argv[3] ?? '';
 $releasePath = $argv[4] ?? '';
 $sessionDriver = $argv[5] ?? null;
 $extraArgument = $argv[6] ?? '';
-$server = DB::selectOne('SELECT VERSION() AS version, DATABASE() AS database_name');
-
-if ($server->database_name !== 'expense_tracker_mysql8_test'
-    || str_contains(mb_strtolower((string) $server->version), 'mariadb')
-    || version_compare((string) $server->version, '8.0.16', '<')) {
-    fwrite(STDERR, 'Account authentication race test refused a non-isolated MySQL 8 database.'.PHP_EOL);
-    exit(2);
-}
-
 if ($sessionDriver !== '') {
     config(['session.driver' => $sessionDriver]);
 }

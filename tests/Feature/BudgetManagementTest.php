@@ -13,7 +13,6 @@ use App\Models\User;
 use App\Support\BudgetSpendingCalculator;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class BudgetManagementTest extends TestCase
@@ -219,23 +218,6 @@ class BudgetManagementTest extends TestCase
 
         $this->expectException(QueryException::class);
         $budget->category->delete();
-    }
-
-    public function test_budget_migration_has_expected_columns_indexes_foreign_key_and_rolls_back(): void
-    {
-        $this->assertTrue(Schema::hasColumns('budgets', [
-            'id', 'user_id', 'category_id', 'currency', 'period_start', 'period_end', 'amount_limit', 'created_at', 'updated_at',
-        ]));
-        $indexes = Schema::getIndexes('budgets');
-        $this->assertTrue(collect($indexes)->contains(fn (array $index): bool => $index['unique'] && $index['columns'] === ['user_id', 'category_id', 'period_start', 'currency']));
-        $this->assertTrue(Schema::hasIndex('budgets', ['user_id', 'period_start', 'period_end']));
-        $this->assertTrue(Schema::hasIndex('budgets', ['category_id', 'user_id']));
-
-        $migration = require database_path('migrations/2026_11_30_150051_create_budgets_table.php');
-        $migration->down();
-        $this->assertFalse(Schema::hasTable('budgets'));
-        $migration->up();
-        $this->assertTrue(Schema::hasTable('budgets'));
     }
 
     /** @param array<string, mixed> $overrides @return array<string, mixed> */

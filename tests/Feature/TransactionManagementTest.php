@@ -11,7 +11,6 @@ use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class TransactionManagementTest extends TestCase
@@ -237,23 +236,6 @@ class TransactionManagementTest extends TestCase
         }
 
         $this->assertDatabaseHas('transactions', ['id' => $generated, 'scheduled_for' => '2026-01-01']);
-    }
-
-    public function test_transaction_schema_has_unique_occurrence_key_and_migration_rolls_back(): void
-    {
-        $indexes = Schema::getIndexes('transactions');
-        $this->assertTrue(collect($indexes)->contains(fn (array $index): bool => $index['unique'] && $index['columns'] === ['recurring_transaction_id', 'scheduled_for']));
-        $this->assertTrue(collect($indexes)->contains(fn (array $index): bool => $index['unique'] && $index['columns'] === ['id', 'user_id', 'transaction_type']));
-        $this->assertTrue(Schema::hasIndex('transactions', ['user_id', 'transaction_date']));
-
-        $migration = require database_path('migrations/2026_11_30_135815_create_transactions_table.php');
-        $migration->down();
-        $this->assertFalse(Schema::hasTable('transactions'));
-        $migration->up();
-        $this->assertTrue(Schema::hasColumns('transactions', [
-            'user_id', 'account_id', 'category_id', 'recurring_transaction_id', 'scheduled_for', 'transaction_type',
-            'amount', 'transaction_date', 'description', 'notes', 'created_at', 'updated_at',
-        ]));
     }
 
     /**

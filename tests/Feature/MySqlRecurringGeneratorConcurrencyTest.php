@@ -70,7 +70,23 @@ class MySqlRecurringGeneratorConcurrencyTest extends TestCase
 
             $readyDeadline = microtime(true) + 15;
 
-            while ((! is_file($readyPaths[0]) || ! is_file($readyPaths[1])) && microtime(true) < $readyDeadline) {
+            while (! is_file($readyPaths[0]) || ! is_file($readyPaths[1])) {
+                foreach ($workers as $index => $worker) {
+                    if (! is_file($readyPaths[$index]) && $worker->isTerminated()) {
+                        throw new RuntimeException(sprintf(
+                            "Worker %d exited before creating its ready marker. Exit code: %s\nstdout:\n%s\nstderr:\n%s",
+                            $index,
+                            var_export($worker->getExitCode(), true),
+                            $worker->getOutput(),
+                            $worker->getErrorOutput(),
+                        ));
+                    }
+                }
+
+                if (microtime(true) >= $readyDeadline) {
+                    break;
+                }
+
                 usleep(10000);
             }
 

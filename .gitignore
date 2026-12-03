@@ -7,6 +7,7 @@
 /.env
 /.env.backup
 /.env.production
+/.env.mysql8.testing
 /auth.json
 /storage/*.key
 
@@ -56,3 +57,4 @@ Homestead.json
 
 # Laravel generated files
 !.env.example
+/storage/framework/views/*.php

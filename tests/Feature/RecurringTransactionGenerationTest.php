@@ -11,7 +11,6 @@ use App\Models\User;
 use App\Support\RecurringTransactionGenerator;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -234,18 +233,21 @@ class RecurringTransactionGenerationTest extends TestCase
             'start_date' => '2026-01-01',
             'next_execution_date' => '2026-01-01',
         ]);
-        DB::unprepared("CREATE TRIGGER fail_transaction_generation BEFORE INSERT ON transactions BEGIN SELECT RAISE(ABORT, 'forced test failure'); END");
+        $cleanupFailureInjector = null;
 
         try {
+            $cleanupFailureInjector = $this->installDatabaseInsertFailureInjector('transactions', 'forced test failure');
             try {
                 app(RecurringTransactionGenerator::class)->generateForUser($user->id);
-                $this->fail('The database trigger should abort the generated batch.');
+                $this->fail('The injected database error should abort the generated batch.');
             } catch (QueryException) {
                 $this->assertSame(0, $rule->transactions()->count());
                 $this->assertSame('2026-01-01', $rule->fresh()->next_execution_date->toDateString());
             }
         } finally {
-            DB::unprepared('DROP TRIGGER IF EXISTS fail_transaction_generation');
+            if ($cleanupFailureInjector !== null) {
+                $cleanupFailureInjector();
+            }
         }
     }
 

@@ -246,7 +246,7 @@ class FinancialReportService
                         (string) $transaction->id,
                         (string) $transaction->transaction_date,
                         (string) $transaction->transaction_type,
-                        (string) $transaction->amount_decimal,
+                        $this->formatCsvAmount((string) $transaction->currency, (string) $transaction->amount_decimal),
                         (string) $transaction->currency,
                         $this->safeCsvText((string) $transaction->account_name),
                         $this->safeCsvText((string) ($transaction->category_name ?? '')),
@@ -281,9 +281,9 @@ class FinancialReportService
                         '', '', '', '', '',
                         $this->safeCsvText((string) $transfer->source_account_name),
                         $this->safeCsvText((string) $transfer->destination_account_name),
-                        (string) $transfer->source_amount_decimal,
+                        $this->formatCsvAmount((string) $transfer->source_currency, (string) $transfer->source_amount_decimal),
                         (string) $transfer->source_currency,
-                        (string) $transfer->destination_amount_decimal,
+                        $this->formatCsvAmount((string) $transfer->destination_currency, (string) $transfer->destination_amount_decimal),
                         (string) $transfer->destination_currency,
                         (string) $transfer->exchange_rate_decimal,
                         $this->safeCsvText((string) ($transfer->description ?? '')),
@@ -441,5 +441,22 @@ class FinancialReportService
         return preg_match('/^[\x00-\x20]*[=+\-@]/', $value) === 1
             ? "'".$value
             : $value;
+    }
+
+    private function formatCsvAmount(string $currency, string $amount): string
+    {
+        $precision = CurrencyRegistry::precisionFor($currency);
+
+        if ($precision === null) {
+            throw new \InvalidArgumentException('Cannot export an amount for an unsupported currency.');
+        }
+
+        $formatted = $this->arithmetic->formatAtPrecision($amount, $precision);
+
+        if (str_contains($formatted, '.')) {
+            $formatted = rtrim(rtrim($formatted, '0'), '.');
+        }
+
+        return $formatted;
     }
 }
