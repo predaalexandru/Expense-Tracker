@@ -1,20 +1,40 @@
-<section class="max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-950/[0.02] sm:p-7">
+<x-ui.card class="max-w-2xl">
     <p class="mb-6 text-sm leading-6 text-slate-500">Suma trebuie să respecte precizia monedei contului. Datele sunt zile calendaristice.</p>
+
     <form method="POST" action="{{ $transaction ? route('transactions.update', $transaction) : route('transactions.store') }}" class="space-y-5">
         @csrf
-        @if ($transaction) @method('PUT') @endif
+        @if ($transaction)
+            @method('PUT')
+        @endif
 
-        <div class="space-y-2"><label for="transaction_type" class="block text-sm font-medium text-slate-700">Tip</label><select id="transaction_type" name="transaction_type" required class="block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10">@foreach ($transactionTypes as $type)<option value="{{ $type->value }}" @selected(old('transaction_type', $transaction?->transaction_type->value ?? 'expense') === $type->value)>{{ $type->label() }}</option>@endforeach</select>@error('transaction_type')<p role="alert" class="text-sm text-rose-600">{{ $message }}</p>@enderror</div>
+        <x-form.control label="Tip" name="transaction_type" type="select" :value="$transaction?->transaction_type->value ?? 'expense'" required>
+            @foreach ($transactionTypes as $type)
+                <option value="{{ $type->value }}" @selected(old('transaction_type', $transaction?->transaction_type->value ?? 'expense') === $type->value)>{{ $type->label() }}</option>
+            @endforeach
+        </x-form.control>
 
-        <div class="space-y-2"><label for="account_id" class="block text-sm font-medium text-slate-700">Cont</label><select id="account_id" name="account_id" required class="block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"><option value="">Alege un cont</option>@foreach ($accounts as $account)<option value="{{ $account->id }}" @selected((string) old('account_id', $transaction?->account_id) === (string) $account->id)>{{ $account->name }} · {{ $account->currency }}{{ ! $account->is_active ? ' · dezactivat' : '' }}</option>@endforeach</select>@error('account_id')<p role="alert" class="text-sm text-rose-600">{{ $message }}</p>@enderror</div>
+        <x-form.control label="Cont" name="account_id" type="select" required>
+            <option value="">Alege un cont</option>
+            @foreach ($accounts as $account)
+                <option value="{{ $account->id }}" @selected((string) old('account_id', $transaction?->account_id) === (string) $account->id)>{{ $account->name }} · {{ $account->currency }}{{ ! $account->is_active ? ' · dezactivat' : '' }}</option>
+            @endforeach
+        </x-form.control>
 
-        <div class="space-y-2"><label for="category_id" class="block text-sm font-medium text-slate-700">Categorie (opțional)</label><select id="category_id" name="category_id" class="block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"><option value="">Fără categorie</option>@foreach ($categories as $category)<option value="{{ $category->id }}" @selected((string) old('category_id', $transaction?->category_id) === (string) $category->id)>{{ $category->category_type->label() }} · {{ $category->name }}</option>@endforeach</select>@error('category_id')<p role="alert" class="text-sm text-rose-600">{{ $message }}</p>@enderror</div>
+        <x-form.control label="Categorie (opțional)" name="category_id" type="select">
+            <option value="">Fără categorie</option>
+            @foreach ($categories as $category)
+                <option value="{{ $category->id }}" @selected((string) old('category_id', $transaction?->category_id) === (string) $category->id)>{{ $category->category_type->label() }} · {{ $category->name }}</option>
+            @endforeach
+        </x-form.control>
 
-        <x-auth-field label="Sumă" name="amount" :value="old('amount', $transaction?->amount)" inputmode="decimal" autocomplete="off" error-bag="default" required />
-        <x-auth-field label="Data tranzacției" name="transaction_date" type="date" :value="old('transaction_date', $transaction?->transaction_date?->format('Y-m-d'))" error-bag="default" required />
-        <x-auth-field label="Descriere (opțional)" name="description" :value="old('description', $transaction?->description)" error-bag="default" />
-        <div class="space-y-2"><label for="notes" class="block text-sm font-medium text-slate-700">Note (opțional)</label><textarea id="notes" name="notes" rows="3" class="block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10">{{ old('notes', $transaction?->notes) }}</textarea>@error('notes')<p role="alert" class="text-sm text-rose-600">{{ $message }}</p>@enderror</div>
+        <x-form.control label="Sumă" name="amount" :value="$transaction?->amount" inputmode="decimal" autocomplete="off" required />
+        <x-form.control label="Data tranzacției" name="transaction_date" type="date" :value="$transaction?->transaction_date?->format('Y-m-d')" required />
+        <x-form.control label="Descriere (opțional)" name="description" :value="$transaction?->description" />
+        <x-form.control label="Note (opțional)" name="notes" type="textarea" :value="$transaction?->notes" />
 
-        <div class="flex flex-wrap gap-3 pt-2"><button type="submit" class="inline-flex items-center justify-center rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800">Salvează tranzacția</button><a href="{{ $transaction ? route('transactions.show', $transaction) : route('transactions.index') }}" class="inline-flex items-center justify-center rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700">Anulează</a></div>
+        <div class="flex flex-wrap gap-3 pt-2">
+            <x-ui.button type="submit">Salvează tranzacția</x-ui.button>
+            <x-ui.button :href="$transaction ? route('transactions.show', $transaction) : route('transactions.index')" variant="secondary">Anulează</x-ui.button>
+        </div>
     </form>
-</section>
+</x-ui.card>
