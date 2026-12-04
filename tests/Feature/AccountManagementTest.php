@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\AccountType;
 use App\Models\Account;
 use App\Models\RecurringTransaction;
+use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -97,6 +98,205 @@ class AccountManagementTest extends TestCase
 
         $this->get(route('accounts.show', $otherAccount))->assertNotFound();
         $this->assertDatabaseHas('accounts', ['id' => $ownedAccount->id, 'user_id' => $owner->id]);
+    }
+
+    public function test_user_can_edit_an_account_and_change_currency_and_opening_balance_before_activity(): void
+    {
+        $user = User::factory()->create();
+        $account = Account::factory()->for($user)->create([
+            'name' => 'Vechiul nume',
+            'account_type' => AccountType::Cash,
+            'currency' => 'RON',
+            'opening_balance' => '125.00',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('accounts.edit', $account))
+            ->assertOk()
+            ->assertSee('Editează contul')
+            ->assertSee('name="currency"', false);
+
+        $this->put(route('accounts.update', $account), [
+            'name' => 'Economii',
+            'account_type' => AccountType::Savings->value,
+            'currency' => 'JPY',
+            'opening_balance' => '1000',
+        ])->assertRedirect(route('accounts.show', $account))
+            ->assertSessionHas('status', 'account-updated');
+
+        $this->assertDatabaseHas('accounts', [
+            'id' => $account->id,
+            'user_id' => $user->id,
+            'name' => 'Economii',
+            'account_type' => 'savings',
+            'currency' => 'JPY',
+            'opening_balance' => '1000.0000',
+        ]);
+    }
+
+    public function test_user_cannot_edit_another_users_account(): void
+    {
+        $owner = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $account = Account::factory()->for($otherUser)->create();
+
+        $this->actingAs($owner)
+            ->get(route('accounts.edit', $account))
+            ->assertNotFound();
+
+        $this->put(route('accounts.update', $account), [
+            'name' => 'Intrare neautorizată',
+            'account_type' => AccountType::Bank->value,
+            'currency' => 'RON',
+            'opening_balance' => '0.00',
+        ])->assertNotFound();
+
+        $this->assertDatabaseHas('accounts', [
+            'id' => $account->id,
+            'user_id' => $otherUser->id,
+            'name' => $account->name,
+        ]);
+    }
+
+    public function test_currency_and_opening_balance_cannot_change_after_any_financial_activity(): void
+    {
+        $user = User::factory()->create();
+        $transactionAccount = Account::factory()->for($user)->create(['opening_balance' => '50.00']);
+        Transaction::factory()->for($user)->create(['account_id' => $transactionAccount->id]);
+
+        $outgoingAccount = Account::factory()->for($user)->create(['opening_balance' => '50.00']);
+        $incomingAccount = Account::factory()->for($user)->create(['opening_balance' => '50.00']);
+        $otherAccount = Account::factory()->for($user)->create();
+        $user->transfers()->create([
+            'source_account_id' => $outgoingAccount->id,
+            'destination_account_id' => $otherAccount->id,
+            'source_amount' => '1.00',
+            'destination_amount' => '1.00',
+            'exchange_rate' => '1.0000000000',
+            'transfer_date' => '2026-01-01',
+        ]);
+        $user->transfers()->create([
+            'source_account_id' => $otherAccount->id,
+            'destination_account_id' => $incomingAccount->id,
+            'source_amount' => '1.00',
+            'destination_amount' => '1.00',
+            'exchange_rate' => '1.0000000000',
+            'transfer_date' => '2026-01-02',
+        ]);
+
+        $recurringAccount = Account::factory()->for($user)->create(['opening_balance' => '50.00']);
+        $inactiveRule = RecurringTransaction::factory()->for($user)->create([
+            'account_id' => $recurringAccount->id,
+            'is_active' => false,
+        ]);
+
+        foreach ([$transactionAccount, $outgoingAccount, $incomingAccount, $recurringAccount] as $account) {
+            $this->actingAs($user)
+                ->from(route('accounts.edit', $account))
+                ->put(route('accounts.update', $account), [
+                    'name' => 'Nume permis',
+                    'account_type' => AccountType::Bank->value,
+                    'currency' => 'EUR',
+                    'opening_balance' => '75.00',
+                ])
+                ->assertRedirect(route('accounts.edit', $account))
+                ->assertSessionHasErrors(['currency', 'opening_balance']);
+
+            $this->assertDatabaseHas('accounts', [
+                'id' => $account->id,
+                'name' => $account->name,
+                'currency' => 'RON',
+                'opening_balance' => '50.0000',
+            ]);
+        }
+
+        $this->assertDatabaseHas('recurring_transactions', ['id' => $inactiveRule->id, 'is_active' => false]);
+    }
+
+    public function test_account_edit_rejects_an_opening_balance_with_invalid_precision_for_the_new_currency(): void
+    {
+        $user = User::factory()->create();
+        $account = Account::factory()->for($user)->create();
+
+        $this->actingAs($user)
+            ->from(route('accounts.edit', $account))
+            ->put(route('accounts.update', $account), [
+                'name' => 'Cont',
+                'account_type' => AccountType::Cash->value,
+                'currency' => 'JPY',
+                'opening_balance' => '10.25',
+            ])
+            ->assertRedirect(route('accounts.edit', $account))
+            ->assertSessionHasErrors('opening_balance');
+
+        $this->assertDatabaseHas('accounts', ['id' => $account->id, 'currency' => 'RON']);
+    }
+
+    public function test_reactivating_an_account_does_not_reactivate_its_recurring_rules(): void
+    {
+        $user = User::factory()->create();
+        $account = Account::factory()->for($user)->create([
+            'name' => 'Cont inactiv',
+            'account_type' => AccountType::Savings,
+            'currency' => 'EUR',
+            'opening_balance' => '123.4500',
+            'is_active' => false,
+        ]);
+        $rule = RecurringTransaction::factory()->for($user)->create([
+            'account_id' => $account->id,
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('accounts.show', $account))
+            ->assertOk()
+            ->assertSee('Reactivează contul');
+
+        $this->patch(route('accounts.reactivate', $account))
+            ->assertRedirect(route('accounts.show', $account))
+            ->assertSessionHas('status', 'account-reactivated');
+
+        $this->assertDatabaseHas('accounts', [
+            'id' => $account->id,
+            'name' => 'Cont inactiv',
+            'account_type' => 'savings',
+            'currency' => 'EUR',
+            'opening_balance' => '123.4500',
+            'is_active' => true,
+        ]);
+        $this->assertDatabaseHas('recurring_transactions', ['id' => $rule->id, 'is_active' => false]);
+    }
+
+    public function test_unauthenticated_user_cannot_reactivate_an_account(): void
+    {
+        $user = User::factory()->create();
+        $account = Account::factory()->for($user)->create(['is_active' => false]);
+
+        $this->patch(route('accounts.reactivate', $account))
+            ->assertRedirect(route('login'));
+
+        $this->assertDatabaseHas('accounts', [
+            'id' => $account->id,
+            'user_id' => $user->id,
+            'is_active' => false,
+        ]);
+    }
+
+    public function test_user_cannot_reactivate_another_users_account(): void
+    {
+        $owner = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $account = Account::factory()->for($otherUser)->create(['is_active' => false]);
+
+        $this->actingAs($owner)
+            ->patch(route('accounts.reactivate', $account))
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('accounts', [
+            'id' => $account->id,
+            'user_id' => $otherUser->id,
+            'is_active' => false,
+        ]);
     }
 
     public function test_account_creation_rejects_invalid_type_currency_and_opening_balance(): void

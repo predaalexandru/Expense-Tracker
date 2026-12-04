@@ -8,11 +8,14 @@ use App\Http\Requests\StoreTransactionRequest;
 use App\Http\Requests\UpdateTransactionRequest;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Rules\CurrencyAmountPrecision;
 use App\Support\BudgetNotificationEvaluator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class TransactionController extends Controller
@@ -60,6 +63,19 @@ class TransactionController extends Controller
         $transaction = DB::transaction(function () use ($request, $notifications): Transaction {
             $user = User::query()->whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             $attributes = $request->validated();
+            $account = $user->accounts()->lockForUpdate()->findOrFail($attributes['account_id']);
+
+            if (! $account->is_active) {
+                throw ValidationException::withMessages([
+                    'account_id' => 'Contul selectat este dezactivat.',
+                ]);
+            }
+
+            Validator::make(
+                ['amount' => $attributes['amount']],
+                ['amount' => [new CurrencyAmountPrecision($account->currency)]],
+            )->validate();
+
             $budgetIds = $notifications->lockAffectedBudgets($user, [$this->snapshot($attributes)]);
             $transaction = $user->transactions()->create($attributes);
             $notifications->evaluateLockedBudgets($user, $budgetIds);
@@ -101,6 +117,13 @@ class TransactionController extends Controller
             $user = User::query()->whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             $currentTransaction = $user->transactions()->whereKey($transaction->id)->firstOrFail();
             $attributes = $request->validated();
+            $account = $user->accounts()->lockForUpdate()->findOrFail($attributes['account_id']);
+
+            Validator::make(
+                ['amount' => $attributes['amount']],
+                ['amount' => [new CurrencyAmountPrecision($account->currency)]],
+            )->validate();
+
             $oldSnapshot = $this->snapshot($currentTransaction->getAttributes());
             $newSnapshot = $this->snapshot(array_merge($currentTransaction->getAttributes(), $attributes));
             $budgetIds = $notifications->lockAffectedBudgets($user, [$oldSnapshot, $newSnapshot]);

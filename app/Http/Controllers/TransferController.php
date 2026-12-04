@@ -8,12 +8,14 @@ use App\Http\Requests\UpdateTransferRequest;
 use App\Models\Account;
 use App\Models\Transfer;
 use App\Models\User;
+use App\Rules\CurrencyAmountPrecision;
 use App\Support\TransferAmountCalculator;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -58,7 +60,8 @@ class TransferController extends Controller
     {
         $data = $request->validated();
         $transfer = DB::transaction(function () use ($request, $data, $calculator): Transfer {
-            $accounts = $this->lockAccounts($request->user(), $data['source_account_id'], $data['destination_account_id']);
+            $user = User::query()->whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+            $accounts = $this->lockAccounts($user, $data['source_account_id'], $data['destination_account_id']);
             $sourceAccount = $accounts->get((int) $data['source_account_id']);
             $destinationAccount = $accounts->get((int) $data['destination_account_id']);
 
@@ -68,7 +71,12 @@ class TransferController extends Controller
                 ]);
             }
 
-            return $request->user()->transfers()->create($this->financialData($data, $sourceAccount, $destinationAccount, $calculator));
+            Validator::make(
+                ['source_amount' => $data['source_amount']],
+                ['source_amount' => [new CurrencyAmountPrecision($sourceAccount->currency)]],
+            )->validate();
+
+            return $user->transfers()->create($this->financialData($data, $sourceAccount, $destinationAccount, $calculator));
         });
 
         return redirect()->route('transfers.show', $transfer)->with('status', 'transfer-created');
@@ -104,9 +112,10 @@ class TransferController extends Controller
         $data = $request->validated();
 
         DB::transaction(function () use ($request, $transfer, $data, $calculator): void {
-            $transfer = $request->user()->transfers()->lockForUpdate()->findOrFail($transfer);
+            $user = User::query()->whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+            $transfer = $user->transfers()->lockForUpdate()->findOrFail($transfer);
             Gate::authorize('update', $transfer);
-            $accounts = $this->lockAccounts($request->user(), $data['source_account_id'], $data['destination_account_id']);
+            $accounts = $this->lockAccounts($user, $data['source_account_id'], $data['destination_account_id']);
             $sourceAccount = $accounts->get((int) $data['source_account_id']);
             $destinationAccount = $accounts->get((int) $data['destination_account_id']);
             $previousAccountIds = [(int) $transfer->source_account_id, (int) $transfer->destination_account_id];
@@ -117,6 +126,11 @@ class TransferController extends Controller
                     'source_account_id' => 'Conturile noi trebuie să fie active pentru a modifica transferul.',
                 ]);
             }
+
+            Validator::make(
+                ['source_amount' => $data['source_amount']],
+                ['source_amount' => [new CurrencyAmountPrecision($sourceAccount->currency)]],
+            )->validate();
 
             $transfer->update($this->financialData($data, $sourceAccount, $destinationAccount, $calculator));
         });

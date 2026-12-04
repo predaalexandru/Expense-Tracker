@@ -1,6 +1,12 @@
 <x-app-layout :title="$account->name">
+    @if (session('status') === 'account-updated')
+        <div role="status" class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Contul a fost actualizat.</div>
+    @endif
     @if (session('status') === 'account-deactivated')
         <div role="status" class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Contul a fost dezactivat. Istoricul și datele sale au fost păstrate.</div>
+    @endif
+    @if (session('status') === 'account-reactivated')
+        <div role="status" class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Contul a fost reactivat. Regulile recurente rămân în starea lor actuală.</div>
     @endif
     @if (session('error'))
         <div role="alert" class="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{{ session('error') }}</div>
@@ -38,11 +44,18 @@
         </dl>
 
         <div class="mt-6 flex flex-wrap gap-3 border-t border-slate-100 pt-6">
+            <a href="{{ route('accounts.edit', $account) }}" class="inline-flex items-center justify-center rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">Editează contul</a>
             @if ($account->is_active)
                 <form method="POST" action="{{ route('accounts.deactivate', $account) }}">
                     @csrf
                     @method('PATCH')
                     <button type="submit" class="inline-flex items-center justify-center rounded-xl border border-rose-200 px-5 py-3 text-sm font-semibold text-rose-700 transition hover:bg-rose-50">Dezactivează contul</button>
+                </form>
+            @else
+                <form method="POST" action="{{ route('accounts.reactivate', $account) }}">
+                    @csrf
+                    @method('PATCH')
+                    <button type="submit" class="inline-flex items-center justify-center rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">Reactivează contul</button>
                 </form>
             @endif
             <a href="{{ route('accounts.index') }}" class="inline-flex items-center justify-center rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">Înapoi la conturi</a>

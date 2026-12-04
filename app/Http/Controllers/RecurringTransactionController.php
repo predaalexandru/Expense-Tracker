@@ -7,10 +7,12 @@ use App\Enums\TransactionType;
 use App\Http\Requests\StoreRecurringTransactionRequest;
 use App\Models\RecurringTransaction;
 use App\Models\User;
+use App\Rules\CurrencyAmountPrecision;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -47,7 +49,8 @@ class RecurringTransactionController extends Controller
         $data['next_execution_date'] = $data['start_date'];
         $data['is_active'] = true;
         $recurringTransaction = DB::transaction(function () use ($request, $data): RecurringTransaction {
-            $account = $request->user()->accounts()->lockForUpdate()->findOrFail($data['account_id']);
+            $user = User::query()->whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+            $account = $user->accounts()->lockForUpdate()->findOrFail($data['account_id']);
 
             if (! $account->is_active) {
                 throw ValidationException::withMessages([
@@ -55,7 +58,12 @@ class RecurringTransactionController extends Controller
                 ]);
             }
 
-            return $request->user()->recurringTransactions()->create($data);
+            Validator::make(
+                ['amount' => $data['amount']],
+                ['amount' => [new CurrencyAmountPrecision($account->currency)]],
+            )->validate();
+
+            return $user->recurringTransactions()->create($data);
         });
 
         return redirect()

@@ -35,4 +35,14 @@ class AccountPolicy
     {
         return $account->user_id === $user->id;
     }
+
+    public function update(User $user, Account $account): bool
+    {
+        return $account->user_id === $user->id;
+    }
+
+    public function reactivate(User $user, Account $account): bool
+    {
+        return $account->user_id === $user->id;
+    }
 }

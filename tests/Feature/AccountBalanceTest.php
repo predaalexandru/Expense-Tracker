@@ -143,6 +143,37 @@ class AccountBalanceTest extends TestCase
         $this->assertSame('35.00', app(AccountBalanceCalculator::class)->calculateForAccount($user, $account->fresh()));
     }
 
+    public function test_account_name_and_type_edits_preserve_existing_balance_and_financial_history(): void
+    {
+        $user = User::factory()->create();
+        $account = Account::factory()->for($user)->create(['opening_balance' => '100.00']);
+        $otherAccount = Account::factory()->for($user)->create(['opening_balance' => '10.00']);
+        $transaction = $this->createTransaction($user, $account, TransactionType::Income, '25.00');
+        $transfer = $this->createTransfer($user, $otherAccount, $account, '5.00', '5.00', '1.0000000000');
+        $balanceBefore = app(AccountBalanceCalculator::class)->calculateForAccount($user, $account);
+
+        $this->actingAs($user)->put(route('accounts.update', $account), [
+            'name' => 'Cont redenumit',
+            'account_type' => AccountType::Savings->value,
+            'currency' => $account->currency,
+            'opening_balance' => '100.00',
+        ])->assertRedirect(route('accounts.show', $account));
+
+        $this->assertSame($balanceBefore, app(AccountBalanceCalculator::class)->calculateForAccount($user, $account->fresh()));
+        $this->assertDatabaseHas('transactions', [
+            'id' => $transaction->id,
+            'account_id' => $account->id,
+            'amount' => '25.0000',
+            'transaction_date' => '2026-01-15',
+        ]);
+        $this->assertDatabaseHas('transfers', [
+            'id' => $transfer->id,
+            'source_account_id' => $otherAccount->id,
+            'destination_account_id' => $account->id,
+            'destination_amount' => '5.0000',
+        ]);
+    }
+
     public function test_balances_are_scoped_to_the_authenticated_owner_and_foreign_accounts_are_rejected(): void
     {
         $owner = User::factory()->create();
